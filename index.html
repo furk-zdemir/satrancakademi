@@ -1,0 +1,677 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Satranç Akademi Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+
+<style>
+/* ========================================= */
+/* 1. MASAÜSTÜ (BİLGİSAYAR) - DOKUNULMADI    */
+/* ========================================= */
+:root { 
+    --primary: #3498db; 
+    --secondary: #e67e22; 
+    --success: #2ecc71; 
+    --danger: #e74c3c; 
+    --bg: #2c3e50; 
+    --panel: #ecf0f1; 
+    --coord-bg: #f4f1ea; 
+    --coord-text: #5d4037;
+    --sq-size: 8.5vh; 
+}
+
+body { 
+    font-family: 'Poppins', sans-serif; 
+    background-color: var(--bg); 
+    margin: 0; 
+    display: flex; justify-content: center; align-items: center; 
+    height: 100vh; width: 100vw; color: #333; overflow: hidden; 
+    user-select: none; -webkit-tap-highlight-color: transparent;
+}
+
+#loading-screen, #start-screen {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background-color: var(--bg); z-index: 5000;
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    transition: opacity 0.5s ease;
+}
+#start-screen { display: none; z-index: 4000; gap: 30px; }
+.loader {
+    border: 5px solid #f3f3f3; border-top: 5px solid var(--secondary);
+    border-radius: 50%; width: 60px; height: 60px;
+    animation: spin 1s linear infinite; margin-bottom: 25px;
+}
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+.loading-text { color: white; font-weight: 800; font-size: 1.8rem; letter-spacing: 1px; }
+.game-logo { font-size: 5rem; color: var(--panel); margin-bottom: 10px; }
+.start-title { font-size: 3rem; color: white; font-weight: 800; text-align: center; margin-bottom: 30px; }
+.big-btn {
+    padding: 18px 50px; font-size: 1.4rem; border-radius: 50px; border: none;
+    font-weight: 700; cursor: pointer; transition: transform 0.2s;
+    background: var(--success); color: white; box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+}
+.big-btn:active { transform: scale(0.95); }
+.about-btn-start { background: #34495e; margin-top: 15px; font-size: 1.1rem; padding: 15px 40px; }
+
+.main-wrapper { 
+    background-color: var(--panel); padding: 25px; border-radius: 20px; 
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5); 
+    display: none; gap: 30px; 
+    align-items: center; justify-content: center; max-height: 98vh; max-width: 98vw;
+    opacity: 0; transition: opacity 0.5s ease;
+}
+
+.info-panel { 
+    width: 340px; display: flex; flex-direction: column; gap: 15px; 
+    max-height: 90vh; overflow-y: auto; padding-right: 5px; box-sizing: border-box; 
+}
+.info-panel::-webkit-scrollbar { width: 6px; }
+.info-panel::-webkit-scrollbar-thumb { background: #bdc3c7; border-radius: 3px; }
+
+.top-bar { display: flex; justify-content: space-between; align-items: center; width: 100%; }
+.lang-switch { background: #34495e; color: white; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 0.9rem; }
+.icon-btn { background: #7f8c8d; color: white; border: none; padding: 10px 15px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 1rem; margin-left: 5px; }
+.flip-btn { background: var(--secondary); }
+
+.status-box { background: white; padding: 15px; border-radius: 12px; text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+#task-text { font-size: 1.1rem; font-weight: 700; color: #2c3e50; min-height: 70px; display: flex; align-items: center; justify-content: center; flex-direction: column; line-height: 1.3; }
+.coord-highlight { color: var(--secondary); font-size: 2.2rem; font-weight: 800; display: block; margin-top: 5px;}
+
+.pieces-grid { 
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; 
+    background: var(--coord-bg); padding: 15px; border-radius: 12px; 
+    box-sizing: border-box; border: 2px solid #dcdcdc; 
+}
+.chess-piece { width: 100%; aspect-ratio: 1; cursor: grab; border-radius: 8px; }
+.chess-piece, .square span, #drag-ghost { 
+    font-family: 'Segoe UI Symbol', 'Arial Unicode MS', sans-serif; 
+    font-size: 3.5rem; display: flex; align-items: center; justify-content: center; line-height: 1; 
+}
+.chess-piece:active { transform: scale(0.9); }
+#drag-ghost { position: fixed; pointer-events: none; z-index: 9999; display: none; transform: translate(-50%, -50%); filter: drop-shadow(0 15px 30px rgba(0,0,0,0.5)); }
+.white-p { color: #ffffff !important; text-shadow: 1px 1px 2px rgba(0,0,0,0.4); }
+.black-p { color: #1a1a1a !important; text-shadow: 1px 1px 2px rgba(255,255,255,0.2); }
+
+.board-container { 
+    display: grid; grid-template-columns: 2rem auto 2rem; grid-template-rows: 2rem auto 2rem; 
+    background: var(--coord-bg); padding: 10px; border-radius: 15px; 
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3); border: 3px solid #dcdcdc;
+    transition: transform 0.6s ease;
+}
+.board { display: grid; grid-template-columns: repeat(8, var(--sq-size)); grid-template-rows: repeat(8, var(--sq-size)); border: 4px solid #8b4513; touch-action: none; }
+.square { width: var(--sq-size); height: var(--sq-size); display: flex; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+.white { background-color: #f0d9b5; } .black { background-color: #b58863; }
+.correct-flash { background-color: var(--success) !important; } .wrong-flash { background-color: var(--danger) !important; }
+.coord-h { display: flex; justify-content: space-around; align-items: center; width: 100%; font-weight: 800; color: var(--coord-text); font-size: 1rem; }
+.coord-v { display: flex; flex-direction: column; justify-content: space-around; align-items: center; height: 100%; font-weight: 800; color: var(--coord-text); font-size: 1rem; }
+.board-container.flipped { transform: rotate(180deg); }
+.board-container.flipped .square span, .board-container.flipped .coord-h span, .board-container.flipped .coord-v span { transform: rotate(180deg); }
+
+.btn { 
+    cursor: pointer; padding: 16px; border-radius: 10px; border: none; 
+    font-weight: 700; color: white; transition: 0.2s; 
+    font-size: 1rem; width: 100%; text-align: left; box-sizing: border-box; 
+    touch-action: manipulation; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; 
+}
+.btn:active { transform: scale(0.98); }
+.btn-m1 { background: #3498db; } .btn-m2 { background: #e67e22; } .btn-m3 { background: #9b59b6; } .btn-m4 { background: #1abc9c; }
+.active-mode { outline: 3px solid var(--success); transform: scale(1.02); }
+
+.bottom-controls { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; width: 100%; }
+.stats { display: flex; gap: 20px; font-weight: 700; font-size: 1.1rem; }
+.finish-btn { background: #e74c3c; color: white; border: none; padding: 12px 25px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 1rem; }
+
+.modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); display: none; justify-content: center; align-items: center; z-index: 4000; padding: 20px; box-sizing: border-box; }
+.modal-content { background: white; padding: 30px; border-radius: 20px; max-width: 500px; width: 100%; text-align: center; position: relative; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+.modal-text { font-size: 1rem; line-height: 1.6; color: #2c3e50; margin-bottom: 20px; }
+.modal-title { font-size: 1.5rem; font-weight: 800; color: var(--secondary); margin-bottom: 15px; display: block; }
+.close-modal { background: var(--danger); color: white; border: none; padding: 12px 35px; border-radius: 20px; font-weight: 700; cursor: pointer; font-size: 1rem; }
+.result-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px; }
+.result-item { background: #ecf0f1; padding: 15px; border-radius: 10px; }
+.result-label { font-size: 0.9rem; color: #7f8c8d; font-weight: 600; text-transform: uppercase; } .result-value { font-size: 1.4rem; color: #2c3e50; font-weight: 800; }
+
+.firework { position: absolute; width: 6px; height: 6px; border-radius: 50%; z-index: 9999; pointer-events: none; }
+
+#orientation-warning { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #2c3e50; z-index: 9999; display: none; flex-direction: column; justify-content: center; align-items: center; color: white; text-align: center; padding: 20px; }
+.rotate-icon { font-size: 4rem; margin-bottom: 20px; animation: rotatePhone 2s infinite; }
+@keyframes rotatePhone { 0%, 100% { transform: rotate(-90deg); } 50% { transform: rotate(0deg); } }
+
+/* ======================================================== */
+/* 2. TABLET VE MOBİL (DİKEY) GENEL AYARLAR                 */
+/* ======================================================== */
+@media screen and (max-aspect-ratio: 13/9) {
+    .main-wrapper { 
+        flex-direction: column; padding: 5px; width: 100%; height: 100%; 
+        justify-content: flex-start; box-shadow: none; border-radius: 0; gap: 2px;
+    }
+    
+    .info-panel { 
+        width: 100%; flex: 0 0 auto; display: flex; flex-direction: column; 
+        padding: 4px 8px; gap: 4px; background: var(--panel);
+        border-bottom: 1px solid rgba(0,0,0,0.1); 
+        overflow: visible; z-index: 10;
+    }
+
+    .top-bar { margin-bottom: 2px; }
+    .icon-btn, .lang-switch { padding: 4px 10px; font-size: 0.75rem; }
+
+    /* STATUS BOX - Genel */
+    .status-box { 
+        padding: 2px 4px; flex-shrink: 0; 
+        max-height: 60px; min-height: 40px;
+        display: flex; flex-direction: column; justify-content: center;
+    }
+    #task-text { min-height: 30px; font-size: 0.9rem; padding: 0; line-height: 1.1; margin: 0; }
+    #stage-label { font-size: 0.6rem; margin-bottom: 1px; display: block; line-height: 1; }
+    .coord-highlight { font-size: 1.3rem; display: inline; margin-left: 4px;}
+
+    .mode-buttons { display: grid !important; grid-template-columns: 1fr 1fr; width: 100%; gap: 4px !important; flex-shrink: 0; }
+    .btn { padding: 6px 10px; font-size: 0.7rem; text-align: center; white-space: normal; line-height: 1.1; height: auto; }
+
+    /* TAŞ PALETİ - Pres */
+    .pieces-grid { 
+        flex: 0 0 auto;
+        grid-template-columns: repeat(6, 1fr); 
+        gap: 1px; padding: 1px; margin-bottom: 0;
+        max-height: 14vh; overflow-y: auto; display: grid; align-content: center;
+    }
+    .chess-piece { font-size: 1.8rem; width: 100%; aspect-ratio: 1; } 
+
+    .bottom-controls { flex-shrink: 0; padding: 2px 0; margin-top: 2px; }
+    .stats { font-size: 0.8rem; gap: 10px; }
+    .finish-btn { padding: 5px 12px; font-size: 0.8rem; }
+    
+    /* TAHTA YERLEŞİMİ (ORİJİNAL) */
+    .board-container { 
+        padding: 3px; 
+        grid-template-columns: 0.7rem auto 0.7rem; 
+        grid-template-rows: 0.7rem auto 0.7rem;
+        flex-shrink: 0; margin: auto; 
+    }
+    .coord-h, .coord-v { font-size: 0.6rem; }
+    .board .square span { font-size: 1.9rem; } 
+
+    /* TAHTA BOYUTU */
+    :root { --sq-size: min(10.5vw, 42vh); }
+
+    /* ======================================================== */
+    /* ÖZEL: SADECE TELEFON (Max 600px) İÇİN MOD AYARLARI       */
+    /* ======================================================== */
+    @media screen and (max-width: 599px) {
+        /* Mod 2, 3, 4 İÇİN TAHTAYI YUKARI AL */
+        .main-wrapper[data-mode="piece"] .board-container,
+        .main-wrapper[data-mode="setup"] .board-container,
+        .main-wrapper[data-mode="move"] .board-container {
+            margin-top: 1vh !important;
+            margin-bottom: auto !important;
+            flex: 0 0 auto !important;
+        }
+        /* MOD 4 ÖZEL: SORU KUTUSU GENİŞLET */
+        .main-wrapper[data-mode="move"] .status-box {
+            padding: 12px 5px !important;
+            max-height: none !important;
+            min-height: 80px !important;
+            gap: 5px;
+        }
+        .main-wrapper[data-mode="move"] #task-text { font-size: 1rem !important; line-height: 1.6 !important; }
+        /* MOD 4 ÖZEL: TAŞLARI BÜYÜT */
+        .main-wrapper[data-mode="move"] .board .square span { font-size: 2.6rem !important; }
+    }
+
+    /* ================================================= */
+    /* 3. TABLET (Min 600px) - MOD 2, 3, 4 ÖZEL AYARLAR  */
+    /* ================================================= */
+    @media screen and (min-width: 600px) {
+        .info-panel { gap: 6px; }
+        .status-box { padding: 6px; }
+        #task-text { font-size: 1.1rem; }
+        .btn { font-size: 0.9rem; padding: 10px; }
+        .finish-btn { font-size: 0.9rem; padding: 8px 15px; }
+
+        /* GENEL TABLET TAŞ PALETİ */
+        .pieces-grid { max-height: 15vh; padding: 4px; gap: 4px; align-content: center; }
+        .pieces-grid .chess-piece { font-size: 2.8rem; } 
+        .board .square span { font-size: 3.2rem; }
+
+        /* --- TABLET MOD 2 & 3 ÖZEL: KUTUYU DARALT, TAŞI BÜYÜT, TAHTAYI ÇEK --- */
+        .main-wrapper[data-mode="piece"] .pieces-grid,
+        .main-wrapper[data-mode="setup"] .pieces-grid {
+            max-height: 12vh !important; /* Dikeyde daha dar */
+            padding: 2px !important;
+        }
+        .main-wrapper[data-mode="piece"] .pieces-grid .chess-piece,
+        .main-wrapper[data-mode="setup"] .pieces-grid .chess-piece {
+            font-size: 3.5rem !important; /* İçindeki taş daha büyük */
+        }
+        .main-wrapper[data-mode="piece"] .board-container,
+        .main-wrapper[data-mode="setup"] .board-container {
+            margin-top: 1vh !important; /* Tahtayı yukarı çek */
+            margin-bottom: auto !important;
+        }
+
+        /* --- TABLET MOD 4 ÖZEL: TAHTA TAŞLARINI BÜYÜT --- */
+        .main-wrapper[data-mode="move"] .board .square span {
+            font-size: 4.2rem !important; /* Orantılı genişlet */
+        }
+    }
+
+    @media (orientation: landscape) and (max-height: 600px) {
+        #orientation-warning { display: flex; }
+        .main-wrapper { display: none !important; }
+        #start-screen { display: none !important; }
+    }
+}
+</style>
+</head>
+<body>
+
+<div id="orientation-warning">
+    <div class="rotate-icon">📱</div>
+    <div style="font-size:1.5rem; font-weight:700;">Lütfen Telefonu<br>Dik Tutun</div>
+</div>
+
+<div id="loading-screen">
+    <div class="loader"></div>
+    <div class="loading-text" style="margin-top:10px;">SATRANÇ AKADEMİ</div>
+</div>
+
+<div id="start-screen">
+    <div class="game-logo">♟️</div>
+    <div class="start-title">SATRANÇ AKADEMİ<br><span style="font-size:1.2rem; font-weight:400; opacity:0.8">Furkan Özdemir</span></div>
+    <button class="big-btn" onclick="startGame()">BAŞLA / START</button>
+    <button class="big-btn about-btn-start" onclick="openAbout()">Hakkında / About</button>
+</div>
+
+<div id="about-modal" class="modal-overlay">
+    <div class="modal-content">
+        <span class="modal-title" id="about-head">Hakkında</span>
+        <div class="modal-text" id="about-body"></div>
+        <button class="close-modal" onclick="closeModal('about-modal')">Kapat</button>
+    </div>
+</div>
+
+<div id="result-modal" class="modal-overlay">
+    <div class="modal-content">
+        <span class="modal-title" id="res-title">Antrenman Tamamlandı!</span>
+        <div class="result-grid">
+            <div class="result-item">
+                <div class="result-label" id="lbl-time">Süre</div>
+                <div class="result-value" id="val-time">00:00</div>
+            </div>
+            <div class="result-item">
+                <div class="result-label" id="lbl-acc">Doğruluk</div>
+                <div class="result-value" id="val-acc">%0</div>
+            </div>
+            <div class="result-item">
+                <div class="result-label" id="lbl-total">Toplam</div>
+                <div class="result-value" id="val-total">0</div>
+            </div>
+            <div class="result-item">
+                <div class="result-label" id="lbl-score">Skor</div>
+                <div class="result-value" style="color:var(--success)" id="val-score">0</div>
+            </div>
+        </div>
+        <button class="close-modal" style="background:var(--secondary)" onclick="closeResultAndReset()">Tamam</button>
+    </div>
+</div>
+
+<div id="drag-ghost"></div>
+
+<div class="main-wrapper" id="game-ui" style="display:none; opacity:0;" data-mode="coord">
+    <div class="info-panel">
+        <div class="top-bar">
+            <button class="lang-switch" onclick="toggleLang()" id="langBtn">EN</button>
+            <div>
+                <button class="icon-btn flip-btn" onclick="flipBoard()">🔄</button>
+                <button class="icon-btn" onclick="openAbout()">?</button>
+            </div>
+        </div>
+        
+        <div class="status-box">
+            <div id="stage-label" style="font-size:0.65rem; font-weight:700; color:#95a5a6; text-transform:uppercase;">MOD: KARELER</div>
+            <div id="task-text">Yükleniyor...</div>
+        </div>
+        
+        <div class="pieces-grid" id="piece-palette" style="display: none;"></div>
+        
+        <div class="mode-buttons">
+            <button id="btn-m1" class="btn btn-m1 active-mode" onclick="setAppMode('coord')">1. Kare Bulma</button>
+            <button id="btn-m2" class="btn btn-m2" onclick="setAppMode('piece')">2. Taş Yerleştirme</button>
+            <button id="btn-m3" class="btn btn-m3" onclick="setAppMode('setup')">3. Başlangıç Konumu</button>
+            <button id="btn-m4" class="btn btn-m4" onclick="setAppMode('move')">4. Taş Hareket Ettir</button>
+        </div>
+        
+        <div class="bottom-controls">
+            <div class="stats">
+                <span style="color:var(--success)" id="correctLabel">Doğru: <span id="correct-val">0</span></span>
+                <span style="color:var(--danger)" id="wrongLabel">Hata: <span id="wrong-val">0</span></span>
+            </div>
+            <button class="finish-btn" onclick="finishGame()" id="finishBtn">Bitir</button>
+        </div>
+    </div>
+
+    <div class="board-container" id="boardContainer">
+        <div></div><div class="coord-h"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div><div></div>
+        <div class="coord-v"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+        <div class="board" id="main-board"></div>
+        <div class="coord-v"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+        <div></div><div class="coord-h"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div><div></div>
+    </div>
+</div>
+
+<script>
+let lang = "tr";
+let isFlipped = false;
+let startTime = 0;
+const whiteCodes = "RNBQKP";
+const symbolMap = { "R":"♜", "N":"♞", "B":"♝", "Q":"♛", "K":"♚", "P":"♟", "♜":"♜", "♞":"♞", "♝":"♝", "♛":"♛", "♚":"♚", "♟":"♟" };
+
+const i18n = {
+    tr: {
+        m1: "1. Kare Bulma", m2: "2. Taş Yerleştirme", m3: "3. Başlangıç Konumu", m4: "4. Taş Hareket Ettir",
+        correct: "Doğru", wrong: "Hata", finish: "Bitir", find: "Şu kareyi bul:", moveTask: "karesindeki", to: "karesine sürükle",
+        setupMsg: "Taşları diz!", 
+        pieces: {"♜":"Siyah Kale","♞":"Siyah At","♝":"Siyah Fil","♛":"Siyah Vezir","♚":"Siyah Şah","♟":"Siyah Piyon","R":"Beyaz Kale","N":"Beyaz At","B":"Beyaz Fil","Q":"Beyaz Vezir","K":"Beyaz Şah","P":"Beyaz Piyon"},
+        aboutTitle: "Hakkında",
+        aboutText: "Merhaba! Ben Furkan Özdemir. Bu oyunu, satranca yeni başlayanlar için eğlenceli ve etkili bir pratik alanı yaratmak amacıyla tasarladım. Oyunumuz, temel hamleleri öğrenmenize, stratejik düşünme becerilerinizi geliştirmenize ve satranç tahtasında güvenle hamle yapmanıza yardımcı oluyor. Basit arayüzü ve interaktif yapısıyla, satrançta kendinizi geliştirmek isteyen herkes için ideal bir deneyim sunuyor. Satranç öğrenmek artık hem eğlenceli hem de erişilebilir!",
+        close: "Kapat", ok: "Tamam",
+        resTitle: "Antrenman Özeti", lblTime: "Süre", lblAcc: "Doğruluk", lblTotal: "Hamle", lblScore: "Doğru"
+    },
+    en: {
+        m1: "1. Find Square", m2: "2. Place Piece", m3: "3. Starting Position", m4: "4. Move Piece",
+        correct: "Correct", wrong: "Wrong", finish: "Finish", find: "Find this square:", moveTask: "on", to: "drag to",
+        setupMsg: "Place pieces!", 
+        pieces: {"♜":"Black Rook","♞":"Black Knight","♝":"Black Bishop","♛":"Black Queen","♚":"Black King","♟":"Black Pawn","R":"White Rook","N":"White Knight","B":"White Bishop","Q":"White Queen","K":"White King","P":"White Pawn"},
+        aboutTitle: "About",
+        aboutText: "Hello! I am Furkan Özdemir. I designed this game to create a fun and effective practice space for chess beginners. Our game helps you learn basic moves, develop strategic thinking skills, and make moves on the chess board with confidence. With its simple interface and interactive structure, it offers an ideal experience for anyone who wants to improve themselves in chess. Learning chess is now both fun and accessible!",
+        close: "Close", ok: "OK",
+        resTitle: "Session Summary", lblTime: "Time", lblAcc: "Accuracy", lblTotal: "Moves", lblScore: "Correct"
+    }
+};
+
+const startPositions = {a1:"R",b1:"N",c1:"B",d1:"Q",e1:"K",f1:"B",g1:"N",h1:"R",a2:"P",b2:"P",c2:"P",d2:"P",e2:"P",f2:"P",g2:"P",h2:"P",a7:"♟",b7:"♟",c7:"♟",d7:"♟",e7:"♟",f7:"♟",g7:"♟",h7:"♟",a8:"♜",b8:"♞",c8:"♝",d8:"♛",e8:"♚",f8:"♝",g8:"♞",h8:"♜"};
+
+let appState = "coord", score = {d:0, y:0}, target = {coord:"", piece:"", from:""}, setupCount = 0, isWaiting = false, isDragging = false, draggedCode = null;
+let lastTouchX = 0, lastTouchY = 0;
+let setupCompletedSquares = new Set(); 
+
+const ghost = document.getElementById('drag-ghost');
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function flipBoard() {
+    isFlipped = !isFlipped;
+    const container = document.getElementById('boardContainer');
+    if (isFlipped) container.classList.add('flipped');
+    else container.classList.remove('flipped');
+}
+
+window.onload = function() {
+    setTimeout(() => {
+        const loader = document.getElementById('loading-screen');
+        const start = document.getElementById('start-screen');
+        loader.style.opacity = '0';
+        setTimeout(() => {
+            loader.style.display = 'none';
+            start.style.display = 'flex';
+            requestAnimationFrame(() => start.style.opacity = '1');
+        }, 500);
+    }, 1500);
+};
+
+function startGame() {
+    if(audioCtx.state === 'suspended') audioCtx.resume();
+    const start = document.getElementById('start-screen');
+    start.style.opacity = '0';
+    setTimeout(() => {
+        start.style.display = 'none';
+        const game = document.getElementById('game-ui');
+        game.style.display = 'flex'; 
+        requestAnimationFrame(() => game.style.opacity = '1');
+    }, 500);
+    
+    init();
+    startTime = Date.now();
+}
+
+function openAbout() {
+    const t = i18n[lang];
+    document.getElementById('about-head').textContent = t.aboutTitle;
+    document.getElementById('about-body').textContent = t.aboutText;
+    document.querySelector('#about-modal .close-modal').textContent = t.close;
+    document.getElementById('about-modal').style.display = 'flex';
+}
+function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+function finishGame() {
+    const t = i18n[lang];
+    const now = Date.now();
+    const diff = Math.floor((now - startTime) / 1000);
+    const mins = Math.floor(diff / 60);
+    const secs = diff % 60;
+    const timeStr = `${mins}m ${secs}s`;
+
+    const total = score.d + score.y;
+    const accuracy = total === 0 ? 0 : Math.round((score.d / total) * 100);
+
+    document.getElementById('res-title').textContent = t.resTitle;
+    document.getElementById('lbl-time').textContent = t.lblTime;
+    document.getElementById('val-time').textContent = timeStr;
+    document.getElementById('lbl-acc').textContent = t.lblAcc;
+    document.getElementById('val-acc').textContent = `%${accuracy}`;
+    document.getElementById('lbl-total').textContent = t.lblTotal;
+    document.getElementById('val-total').textContent = total;
+    document.getElementById('lbl-score').textContent = t.lblScore;
+    document.getElementById('val-score').textContent = score.d;
+    document.querySelector('#result-modal .close-modal').textContent = t.ok;
+
+    document.getElementById('result-modal').style.display = 'flex';
+}
+
+function closeResultAndReset() {
+    document.getElementById('result-modal').style.display = 'none';
+    location.reload(); 
+}
+
+function getPieceHTML(code) {
+    const sym = symbolMap[code];
+    const colorClass = whiteCodes.includes(code) ? "white-p" : "black-p";
+    return `<span class="${colorClass}">${sym}</span>`;
+}
+
+function init() {
+    const board = document.getElementById('main-board');
+    const files=['a','b','c','d','e','f','g','h'], ranks=[8,7,6,5,4,3,2,1];
+    board.innerHTML = "";
+    ranks.forEach(r => {
+        files.forEach((f, i) => {
+            const sq = document.createElement('div');
+            sq.className = `square ${(r+i)%2===0?'white':'black'}`;
+            sq.id = "sq-" + f + r; sq.dataset.coord = f + r;
+            const startHandler = (e) => {
+                if(appState === 'move' && sq.dataset.code) startDrag(e, sq.dataset.code, true, f+r);
+            };
+            sq.onmousedown = startHandler;
+            sq.ontouchstart = (e) => { 
+                if(appState === 'move' && sq.dataset.code) { e.preventDefault(); startHandler(e); }
+            }; 
+            sq.onclick = () => { if(appState === 'coord') handleInput(f+r); };
+            board.appendChild(sq);
+        });
+    });
+    
+    window.addEventListener('mousemove', moveGhost);
+    window.addEventListener('touchmove', moveGhost, {passive: false});
+    window.addEventListener('mouseup', endDrag);
+    window.addEventListener('touchend', endDrag);
+    updateUI(); next();
+}
+
+function startDrag(e, code, fromBoard = false, fromCoord = "") {
+    if (isWaiting) return;
+    isDragging = true; draggedCode = code;
+    if(fromBoard) target.from = fromCoord;
+    ghost.innerHTML = getPieceHTML(code); ghost.style.display = 'block'; moveGhost(e);
+}
+
+function moveGhost(e) { 
+    if (!isDragging) return; 
+    e.preventDefault(); 
+    let cx, cy;
+    if(e.touches && e.touches.length > 0) { cx = e.touches[0].clientX; cy = e.touches[0].clientY; } 
+    else { cx = e.clientX; cy = e.clientY; }
+    lastTouchX = cx; lastTouchY = cy;
+    ghost.style.left = cx + 'px'; ghost.style.top = cy + 'px'; 
+}
+
+function endDrag(e) {
+    if (!isDragging) return;
+    isDragging = false; ghost.style.display = 'none';
+    let dropTarget;
+    if (e.changedTouches && e.changedTouches.length > 0) {
+        dropTarget = document.elementFromPoint(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
+    } else {
+        dropTarget = document.elementFromPoint(e.clientX, e.clientY);
+    }
+    if (dropTarget) {
+        const sq = dropTarget.closest('.square');
+        if (sq) handleInput(sq.dataset.coord, true);
+    }
+}
+
+function getLegalMoves(code, coord) {
+    const fileIdx = {'a':0,'b':1,'c':2,'d':3,'e':4,'f':5,'g':6,'h':7};
+    const files = ['a','b','c','d','e','f','g','h'];
+    const cFile = fileIdx[coord[0]]; const cRank = parseInt(coord[1]);
+    const moves = []; const isWhite = whiteCodes.includes(code);
+    const pawnDir = isWhite ? 1 : -1;
+    function addMove(f, r) { if(f>=0 && f<=7 && r>=1 && r<=8) moves.push(files[f] + r); }
+    if(code === "P" || code === "♟") { 
+        if((isWhite && cRank === 8) || (!isWhite && cRank === 1)) return []; 
+        addMove(cFile, cRank + pawnDir); 
+        if((isWhite && cRank === 2) || (!isWhite && cRank === 7)) { addMove(cFile, cRank + (2 * pawnDir)); }
+    }
+    else if(code === "N" || code === "♞") { [ [1,2],[1,-2],[-1,2],[-1,-2],[2,1],[2,-1],[-2,1],[-2,-1] ].forEach(m => addMove(cFile+m[0], cRank+m[1])); }
+    else if(code === "K" || code === "♚") { for(let x=-1; x<=1; x++) for(let y=-1; y<=1; y++) if(x!=0||y!=0) addMove(cFile+x, cRank+y); }
+    else { const dirs = []; if("R♜Q♛".includes(code)) dirs.push([0,1],[0,-1],[1,0],[-1,0]); if("B♝Q♛".includes(code)) dirs.push([1,1],[1,-1],[-1,1],[-1,-1]); dirs.forEach(d => { for(let i=1; i<8; i++) addMove(cFile + (d[0]*i), cRank + (d[1]*i)); }); }
+    return moves;
+}
+
+function setAppMode(m) {
+    appState = m;
+    setupCompletedSquares.clear();
+    
+    // YENİ EKLENTİ: CSS'e hangi modda olduğumuzu bildiriyoruz (Mobil ayarları için)
+    document.getElementById('game-ui').setAttribute('data-mode', m);
+
+    document.getElementById('piece-palette').style.display = (m === 'coord' || m === 'move') ? 'none' : 'grid';
+    document.querySelectorAll('.btn').forEach(b => b.classList.remove('active-mode'));
+    document.getElementById('btn-m' + (m === 'coord' ? '1' : m === 'piece' ? '2' : m === 'setup' ? '3' : '4')).classList.add('active-mode');
+    
+    let modeTitle = "";
+    if(m === 'coord') modeTitle = i18n[lang].m1.split('.')[1].trim();
+    else if(m === 'piece') modeTitle = i18n[lang].m2.split('.')[1].trim();
+    else if(m === 'setup') modeTitle = i18n[lang].m3.split('.')[1].trim();
+    else if(m === 'move') modeTitle = i18n[lang].m4.split('.')[1].trim();
+    
+    document.getElementById('stage-label').textContent = "MOD: " + modeTitle.toUpperCase();
+    setupCount = 0; resetBoard(); next();
+}
+
+function resetBoard() { 
+    document.querySelectorAll('.square').forEach(sq => { sq.innerHTML = ""; delete sq.dataset.code; sq.classList.remove('correct-flash','wrong-flash'); }); 
+    setupCompletedSquares.clear(); 
+}
+
+function next() {
+    isWaiting = false; const t = i18n[lang]; const allCodes = Object.keys(t.pieces);
+    if (appState === 'coord') {
+        target.coord = genRandomCoord();
+        document.getElementById('task-text').innerHTML = `${t.find}<br><span class="coord-highlight">${target.coord}</span>`;
+    } else if (appState === 'piece') {
+        target.piece = allCodes[Math.floor(Math.random() * allCodes.length)];
+        target.coord = genRandomCoord();
+        document.getElementById('task-text').innerHTML = `${t.pieces[target.piece]} → <span class="coord-highlight">${target.coord}</span>`;
+    } else if (appState === 'setup') {
+        document.getElementById('task-text').innerHTML = `${t.setupMsg}<br>(${setupCount}/32)`;
+    } else if (appState === 'move') {
+        resetBoard(); let validMoveFound = false;
+        while(!validMoveFound) {
+            const rc = allCodes[Math.floor(Math.random() * allCodes.length)];
+            const sc = genRandomCoord(); const lm = getLegalMoves(rc, sc);
+            if (lm.length > 0) {
+                target.from = sc; target.piece = rc; target.coord = lm[Math.floor(Math.random() * lm.length)]; validMoveFound = true;
+                const sq = document.getElementById('sq-' + target.from);
+                sq.innerHTML = getPieceHTML(target.piece); sq.dataset.code = target.piece;
+                document.getElementById('task-text').innerHTML = `${target.from} ${t.moveTask} ${t.pieces[target.piece]}<br><span class="coord-highlight">${target.coord}</span> ${t.to}`;
+            }
+        }
+    }
+}
+
+function handleInput(coord, fromDrop = false) {
+    if (isWaiting) return;
+    const sq = document.getElementById("sq-" + coord);
+    if (appState === 'coord') { 
+        if (coord === target.coord) success(sq); else fail(sq); 
+    }
+    else if (appState === 'setup' && (isDragging || fromDrop)) {
+        if(setupCompletedSquares.has(coord)) { sq.innerHTML = getPieceHTML(draggedCode); return; }
+        sq.innerHTML = getPieceHTML(draggedCode);
+        if (startPositions[coord] === draggedCode) { 
+            setupCompletedSquares.add(coord);
+            sq.classList.add('correct-flash'); setupCount++; playSound('correct'); 
+            if(setupCount === 32) fireworks(); 
+            document.getElementById('task-text').innerHTML = `${i18n[lang].setupMsg}<br>(${setupCount}/32)`; 
+        } else { fail(sq); setTimeout(() => sq.innerHTML = "", 800); }
+    } 
+    else if (isDragging || fromDrop) {
+        sq.innerHTML = getPieceHTML(draggedCode);
+        if (appState === 'move') {
+            if (coord === target.from) return; 
+            if (coord === target.coord) { 
+                const fSq = document.getElementById('sq-'+target.from); 
+                fSq.innerHTML=""; delete fSq.dataset.code; 
+                success(sq); 
+            } else { fail(sq); setTimeout(() => { sq.innerHTML = ""; }, 800); } 
+        } else { 
+            if (draggedCode === target.piece && coord === target.coord) success(sq); 
+            else { fail(sq); setTimeout(() => sq.innerHTML = "", 800); } 
+        }
+    }
+}
+
+function genRandomCoord() { return ['a','b','c','d','e','f','g','h'][Math.floor(Math.random()*8)] + (Math.floor(Math.random()*8)+1); }
+function success(sq) { score.d++; sq.classList.add('correct-flash'); isWaiting = true; playSound('correct'); updateStats(); setTimeout(() => { if(appState !== 'setup') { sq.innerHTML = ""; delete sq.dataset.code; } sq.classList.remove('correct-flash'); next(); }, 1200); }
+function fail(sq) { score.y++; sq.classList.add('wrong-flash'); playSound('wrong'); updateStats(); setTimeout(() => sq.classList.remove('wrong-flash'), 600); }
+function playSound(type) { if (audioCtx.state === 'suspended') audioCtx.resume(); const now = audioCtx.currentTime; const osc = audioCtx.createOscillator(); const g = audioCtx.createGain(); osc.connect(g); g.connect(audioCtx.destination); if (type === 'correct') { osc.frequency.setValueAtTime(600, now); g.gain.setValueAtTime(0.1, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.3); osc.start(); osc.stop(now + 0.3); } else { osc.type='triangle'; osc.frequency.setValueAtTime(100, now); g.gain.setValueAtTime(0.2, now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.2); osc.start(); osc.stop(now + 0.2); }}
+function updateStats() { document.getElementById('correct-val').textContent = score.d; document.getElementById('wrong-val').textContent = score.y; }
+function toggleLang() { lang = (lang === "tr" ? "en" : "tr"); document.getElementById('langBtn').textContent = (lang === "tr" ? "EN" : "TR"); updateUI(); setAppMode(appState); }
+
+function updateUI() {
+    const t = i18n[lang];
+    document.getElementById('btn-m1').textContent = t.m1; document.getElementById('btn-m2').textContent = t.m2;
+    document.getElementById('btn-m3').textContent = t.m3; document.getElementById('btn-m4').textContent = t.m4;
+    document.getElementById('finishBtn').textContent = t.finish;
+    document.getElementById('correctLabel').firstChild.textContent = t.correct + ": ";
+    document.getElementById('wrongLabel').firstChild.textContent = t.wrong + ": ";
+    
+    document.getElementById('about-head').textContent = t.aboutTitle;
+    document.getElementById('about-body').textContent = t.aboutText;
+    document.querySelector('#about-modal .close-modal').textContent = t.close;
+
+    const pal = document.getElementById('piece-palette'); pal.innerHTML = "";
+    Object.keys(t.pieces).forEach(code => {
+        const div = document.createElement('div'); div.className = 'chess-piece';
+        div.innerHTML = getPieceHTML(code);
+        div.onmousedown = (e) => startDrag(e, code);
+        div.ontouchstart = (e) => { e.preventDefault(); if(audioCtx.state === 'suspended') audioCtx.resume(); startDrag(e, code); };
+        pal.appendChild(div);
+    });
+}
+
+function fireworks() { for(let i=0; i<60; i++) { const f = document.createElement('div'); f.className = 'firework'; f.style.backgroundColor = `hsl(${Math.random()*360}, 100%, 50%)`; document.body.appendChild(f); f.animate([{top:'100%',left:'50%'}, {top:Math.random()*100+'%',left:Math.random()*100+'%',opacity:0}], {duration:1500}).onfinish=()=>f.remove(); }}
+</script>
+</body>
+</html>
